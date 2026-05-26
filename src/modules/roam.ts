@@ -9,10 +9,17 @@ type ReaderPdfWindow = Window & {
 const toolbarButtonId = "roam-random-file-button";
 const readerButtonId = "roam-random-page-button";
 
+function getRoamIcon() {
+  return `chrome://${addon.data.config.addonRef}/content/icons/roam-random.svg`;
+}
+
 export class RoamFactory {
-  private static readerToolbarObservers = new WeakSet<_ZoteroTypes.ReaderInstance>();
+  private static readerToolbarObservers =
+    new WeakSet<_ZoteroTypes.ReaderInstance>();
   private static mainToolbarObservers = new WeakSet<XULElement>();
   private static toolsMenuObservers = new WeakSet<XUL.MenuPopup>();
+  private static pendingMainToolbarWindows = new WeakSet<Window>();
+  private static pendingToolsMenuWindows = new WeakSet<Window>();
 
   static async registerExistingReaderToolbarButtons() {
     await Promise.all(
@@ -25,7 +32,8 @@ export class RoamFactory {
   static registerMainToolbarButton(win: _ZoteroTypes.MainWindow) {
     const toolbar = win.document.getElementById("zotero-items-toolbar");
     if (!toolbar) {
-      throw new Error("Roam toolbar container was not found.");
+      this.observeMainToolbarContainer(win);
+      return;
     }
     this.ensureMainToolbarButton(win, toolbar);
     this.observeMainToolbar(win, toolbar as XULElement);
@@ -34,7 +42,8 @@ export class RoamFactory {
   static registerToolsMenu(win: _ZoteroTypes.MainWindow) {
     const popup = win.document.getElementById("menu_ToolsPopup");
     if (!popup) {
-      throw new Error("Tools menu popup was not found.");
+      this.observeToolsMenuContainer(win);
+      return;
     }
 
     this.ensureToolsMenuItems(win, popup as XUL.MenuPopup);
@@ -106,29 +115,12 @@ export class RoamFactory {
   }
 
   static async openRandomPdf(win: _ZoteroTypes.MainWindow) {
-    const libraryID = win.ZoteroPane.getSelectedLibraryID();
-    const items = await Zotero.Items.getAll(libraryID, false, false);
-    const attachments = await Promise.all(
-      items.map(async (item) => {
-        if (!item.isFileAttachment() || !item.isPDFAttachment()) {
-          return undefined;
-        }
-        return (await item.getFilePathAsync()) ? item : undefined;
-      }),
-    );
-    const eligibleItems = attachments.filter(
-      (item): item is Zotero.Item => item !== undefined,
-    );
-
-    if (!eligibleItems.length) {
-      ztoolkit.getGlobal("alert")(
-        "No PDF attachments were found in the selected library.",
-      );
+    const item = await this.getRandomLibraryItem(win);
+    if (!item) {
+      ztoolkit.getGlobal("alert")("No library items were found.");
       return;
     }
 
-    const item =
-      eligibleItems[Math.floor(Math.random() * eligibleItems.length)];
     await win.ZoteroPane.viewItems([item]);
   }
 
@@ -136,6 +128,7 @@ export class RoamFactory {
     await reader._waitForReader();
     const internalReader = (reader as any)._internalReader;
     await internalReader?._primaryView?.initializedPromise;
+    await this.waitForReaderPaint();
 
     const primaryWindow = internalReader?._primaryView?._iframeWindow as
       | ReaderPdfWindow
@@ -162,12 +155,15 @@ export class RoamFactory {
       return;
     }
 
-    const observer = new MutationObserver(() => {
+    const observer = this.createMutationObserver(doc, () => {
       if (doc.getElementById(readerButtonId)) {
         return;
       }
       this.addReaderToolbarButton(reader, doc);
     });
+    if (!observer) {
+      return;
+    }
     const observerRoot = doc.documentElement;
     if (!observerRoot) {
       return;
@@ -190,8 +186,8 @@ export class RoamFactory {
       attributes: {
         class: "zotero-tb-button",
         label: "Roam",
-        tooltiptext: "Open a random PDF attachment",
-        image: `chrome://${addon.data.config.addonRef}/content/icons/favicon.png`,
+        tooltiptext: "Open a random library item",
+        image: getRoamIcon(),
         tabindex: "-1",
       },
       listeners: [
@@ -216,9 +212,12 @@ export class RoamFactory {
       return;
     }
 
-    const observer = new MutationObserver(() => {
+    const observer = this.createMutationObserver(win.document, () => {
       this.ensureMainToolbarButton(win, toolbar);
     });
+    if (!observer) {
+      return;
+    }
     observer.observe(toolbar, { childList: true, subtree: true });
     this.mainToolbarObservers.add(toolbar);
   }
@@ -227,45 +226,49 @@ export class RoamFactory {
     win: _ZoteroTypes.MainWindow,
     popup: XUL.MenuPopup,
   ) {
-    if (!win.document.getElementById("roam-tools-random-file")) {
-      popup.appendChild(
-        ztoolkit.UI.createElement(win.document, "menuitem", {
-          namespace: "xul",
-          id: "roam-tools-random-file",
-          attributes: {
-            label: "Roam: Open Random PDF",
-          },
-          listeners: [
-            {
-              type: "command",
-              listener: () => {
-                void this.openRandomPdf(win);
-              },
-            },
-          ],
-        }),
-      );
+    if (win.document.getElementById("roam-tools-random-file")) {
+      return;
     }
 
-    if (!win.document.getElementById("roam-tools-random-page")) {
-      popup.appendChild(
-        ztoolkit.UI.createElement(win.document, "menuitem", {
-          namespace: "xul",
-          id: "roam-tools-random-page",
-          attributes: {
-            label: "Roam: Random Page",
-          },
-          listeners: [
-            {
-              type: "command",
-              listener: () => {
-                void this.jumpToCurrentReaderRandomPage(win);
-              },
+    popup.appendChild(
+      ztoolkit.UI.createElement(win.document, "menuitem", {
+        namespace: "xul",
+        id: "roam-tools-random-file",
+        attributes: {
+          class: "menuitem-iconic",
+          label: "Roam: Open Random Item",
+          image: getRoamIcon(),
+        },
+        listeners: [
+          {
+            type: "command",
+            listener: () => {
+              void this.openRandomPdf(win);
             },
-          ],
-        }),
-      );
-    }
+          },
+        ],
+      }),
+    );
+
+    popup.appendChild(
+      ztoolkit.UI.createElement(win.document, "menuitem", {
+        namespace: "xul",
+        id: "roam-tools-random-page",
+        attributes: {
+          class: "menuitem-iconic",
+          label: "Roam: Random Page",
+          image: getRoamIcon(),
+        },
+        listeners: [
+          {
+            type: "command",
+            listener: () => {
+              void this.jumpToCurrentReaderRandomPage(win);
+            },
+          },
+        ],
+      }),
+    );
   }
 
   private static observeToolsMenu(
@@ -276,14 +279,71 @@ export class RoamFactory {
       return;
     }
 
-    const observer = new MutationObserver(() => {
+    const observer = this.createMutationObserver(win.document, () => {
       this.ensureToolsMenuItems(win, popup);
     });
+    if (!observer) {
+      return;
+    }
     observer.observe(popup, { childList: true, subtree: true });
     popup.addEventListener("popupshowing", () => {
       this.ensureToolsMenuItems(win, popup);
     });
     this.toolsMenuObservers.add(popup);
+  }
+
+  private static observeMainToolbarContainer(win: _ZoteroTypes.MainWindow) {
+    if (this.pendingMainToolbarWindows.has(win)) {
+      return;
+    }
+
+    const observer = this.createMutationObserver(win.document, () => {
+      const toolbar = win.document.getElementById("zotero-items-toolbar");
+      if (!toolbar) {
+        return;
+      }
+      this.pendingMainToolbarWindows.delete(win);
+      this.ensureMainToolbarButton(win, toolbar);
+      this.observeMainToolbar(win, toolbar as XULElement);
+    });
+    if (!observer) {
+      return;
+    }
+
+    const root = win.document.documentElement;
+    if (!root) {
+      return;
+    }
+
+    observer.observe(root, { childList: true, subtree: true });
+    this.pendingMainToolbarWindows.add(win);
+  }
+
+  private static observeToolsMenuContainer(win: _ZoteroTypes.MainWindow) {
+    if (this.pendingToolsMenuWindows.has(win)) {
+      return;
+    }
+
+    const observer = this.createMutationObserver(win.document, () => {
+      const popup = win.document.getElementById("menu_ToolsPopup");
+      if (!popup) {
+        return;
+      }
+      this.pendingToolsMenuWindows.delete(win);
+      this.ensureToolsMenuItems(win, popup as XUL.MenuPopup);
+      this.observeToolsMenu(win, popup as XUL.MenuPopup);
+    });
+    if (!observer) {
+      return;
+    }
+
+    const root = win.document.documentElement;
+    if (!root) {
+      return;
+    }
+
+    observer.observe(root, { childList: true, subtree: true });
+    this.pendingToolsMenuWindows.add(win);
   }
 
   static async jumpToCurrentReaderRandomPage(win: _ZoteroTypes.MainWindow) {
@@ -296,5 +356,45 @@ export class RoamFactory {
     }
 
     await this.jumpToRandomPage(reader);
+  }
+
+  private static async getRandomLibraryItem(
+    win: _ZoteroTypes.MainWindow,
+  ): Promise<Zotero.Item | undefined> {
+    const selectedCollection = win.ZoteroPane.getSelectedCollection();
+    const items = selectedCollection
+      ? selectedCollection
+          .getChildItems()
+          .filter((item) => item.isRegularItem())
+      : (
+          await Zotero.Items.getAll(
+            win.ZoteroPane.getSelectedLibraryID(),
+            true,
+            false,
+          )
+        ).filter((item) => item.isRegularItem());
+
+    if (!items.length) {
+      return undefined;
+    }
+
+    return items[Math.floor(Math.random() * items.length)];
+  }
+
+  private static createMutationObserver(
+    doc: Document,
+    callback: MutationCallback,
+  ): MutationObserver | undefined {
+    const observerCtor = doc.defaultView?.MutationObserver;
+    if (!observerCtor) {
+      return undefined;
+    }
+
+    return new observerCtor(callback);
+  }
+
+  private static async waitForReaderPaint() {
+    await Zotero.Promise.delay(50);
+    await Zotero.Promise.delay(50);
   }
 }
