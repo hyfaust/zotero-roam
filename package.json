@@ -1,14 +1,14 @@
 {
-  "name": "zotero-plugin-template",
+  "name": "roam",
   "type": "module",
   "version": "3.1.0",
-  "description": "Zotero Plugin Template",
+  "description": "Random file opener and page jumper for Zotero",
   "config": {
-    "addonName": "Zotero Plugin Template",
-    "addonID": "addontemplate@euclpts.com",
-    "addonRef": "addontemplate",
-    "addonInstance": "AddonTemplate",
-    "prefsPrefix": "extensions.zotero.addontemplate"
+    "addonName": "Roam",
+    "addonID": "roam@zotero",
+    "addonRef": "roam",
+    "addonInstance": "Roam",
+    "prefsPrefix": "extensions.zotero.roam"
   },
   "repository": {
     "type": "git",

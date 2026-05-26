@@ -5,6 +5,7 @@ import {
   PromptExampleFactory,
   UIExampleFactory,
 } from "./modules/examples";
+import { RoamFactory } from "./modules/roam";
 import { getString, initLocale } from "./utils/locale";
 import { registerPrefsScripts } from "./modules/preferenceScript";
 import { createZToolkit } from "./utils/ztoolkit";
@@ -17,6 +18,9 @@ async function onStartup() {
   ]);
 
   initLocale();
+
+  RoamFactory.registerReaderToolbarButton();
+  await RoamFactory.registerExistingReaderToolbarButtons();
 
   BasicExampleFactory.registerPrefs();
 
@@ -75,6 +79,9 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
   UIExampleFactory.registerRightClickMenuPopup(win);
 
   UIExampleFactory.registerWindowMenuWithSeparator();
+
+  RoamFactory.registerMainToolbarButton(win);
+  RoamFactory.registerToolsMenu(win);
 
   PromptExampleFactory.registerNormalCommandExample();
 
