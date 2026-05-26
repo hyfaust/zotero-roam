@@ -85,7 +85,7 @@ export class RoamFactory {
         "aria-label": "Jump to a random page",
       },
       properties: {
-        innerText: "Random Page",
+        innerText: "",
       },
       listeners: [
         {
@@ -96,6 +96,18 @@ export class RoamFactory {
         },
       ],
     });
+
+    const icon = targetDoc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("width", "16");
+    icon.setAttribute("height", "16");
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.width = "1em";
+    icon.style.height = "1em";
+    icon.style.fill = "none";
+    icon.innerHTML =
+      '<rect x="2" y="2" width="12" height="12" rx="2.5" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="5" r="0.9" fill="currentColor"/><circle cx="8" cy="8" r="0.9" fill="currentColor"/><circle cx="11" cy="11" r="0.9" fill="currentColor"/>';
+    button.appendChild(icon);
 
     if (append) {
       append(button);
@@ -185,7 +197,7 @@ export class RoamFactory {
       id: toolbarButtonId,
       attributes: {
         class: "zotero-tb-button",
-        label: "Roam",
+        label: "",
         tooltiptext: "Open a random library item",
         image: getRoamIcon(),
         tabindex: "-1",
