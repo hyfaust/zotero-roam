@@ -2,9 +2,13 @@
 
 [![zotero target version](https://img.shields.io/badge/Zotero-7-green?style=flat-square&logo=zotero&logoColor=CC2936)](https://www.zotero.org)
 
-Roam is a Zotero plugin with two random navigation tools:
+Roam is a Zotero plugin built from the [`windingwind/zotero-plugin-template`](https://github.com/windingwind/zotero-plugin-template)
+project.
 
-- open a random item from the current collection, or from the current library when no collection is selected;
+It provides two random navigation tools:
+
+- open a random item from the current collection, or from the current library
+  when no collection is selected;
 - jump to a random page in the active PDF reader.
 
 ## Install
@@ -16,7 +20,8 @@ Roam is a Zotero plugin with two random navigation tools:
 
 - **Roam** button in the library toolbar: open a random item.
 - **Roam: Open Random Item** in the Tools menu: open a random item.
-- **Roam: Random Page** in the Tools menu: jump to a random page in the active PDF reader.
+- **Roam: Random Page** in the Tools menu: jump to a random page in the active
+  PDF reader.
 - **Random Page** button in the reader toolbar: jump to a random page.
 
 ## Development

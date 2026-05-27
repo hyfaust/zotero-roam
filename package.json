@@ -12,13 +12,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hyfaust/roam.git"
+    "url": "git+https://github.com/hyfaust/zotero-roam.git"
   },
   "author": "hyfaust",
   "bugs": {
-    "url": "https://github.com/hyfaust/roam/issues"
+    "url": "https://github.com/hyfaust/zotero-roam/issues"
   },
-  "homepage": "https://github.com/hyfaust/roam#readme",
+  "homepage": "https://github.com/hyfaust/zotero-roam#readme",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "zotero-plugin serve",
