@@ -1,7 +1,7 @@
 {
   "name": "roam",
   "type": "module",
-  "version": "3.1.0",
+  "version": "0.1.1",
   "description": "Random file opener and page jumper for Zotero",
   "config": {
     "addonName": "Roam",
@@ -14,7 +14,7 @@
     "type": "git",
     "url": "git+https://github.com/hyfaust/roam.git"
   },
-  "author": "windingwind",
+  "author": "hyfaust",
   "bugs": {
     "url": "https://github.com/hyfaust/roam/issues"
   },
