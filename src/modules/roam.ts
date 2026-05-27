@@ -373,6 +373,20 @@ export class RoamFactory {
   private static async getRandomLibraryItem(
     win: _ZoteroTypes.MainWindow,
   ): Promise<Zotero.Item | undefined> {
+    const currentTreeRow = Zotero.CollectionTreeCache.lastTreeRow;
+    if (currentTreeRow) {
+      const searchResultIDs = await currentTreeRow.getSearchResults();
+      const searchResultItems = searchResultIDs
+        .map((itemID) => Zotero.Items.get(itemID))
+        .filter((item): item is Zotero.Item => item?.isRegularItem() ?? false);
+
+      if (searchResultItems.length) {
+        return searchResultItems[
+          Math.floor(Math.random() * searchResultItems.length)
+        ];
+      }
+    }
+
     const selectedCollection = win.ZoteroPane.getSelectedCollection();
     const items = selectedCollection
       ? selectedCollection

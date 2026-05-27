@@ -2,7 +2,7 @@
   "name": "roam",
   "type": "module",
   "version": "0.1.1",
-  "description": "Random file opener and page jumper for Zotero",
+  "description": "A Zotero plugin for random item and page navigation",
   "config": {
     "addonName": "Roam",
     "addonID": "roam@zotero",

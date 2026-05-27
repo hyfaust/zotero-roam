@@ -18,7 +18,9 @@ It provides two random navigation tools:
 
 ## Usage
 
-- **Roam** button in the library toolbar: open a random item.
+- **Roam** button in the library toolbar: open a random item from the current
+  search results, or from the current collection/library if no search filter is
+  active.
 - **Roam: Open Random Item** in the Tools menu: open a random item.
 - **Roam: Random Page** in the Tools menu: jump to a random page in the active
   PDF reader.
