@@ -7,10 +7,15 @@ type ReaderPdfWindow = Window & {
 };
 
 const toolbarButtonId = "roam-random-file-button";
+const collectionDiceButtonId = "roam-collection-dice-button";
 const readerButtonId = "roam-random-page-button";
 
 function getRoamIcon() {
   return `chrome://${addon.data.config.addonRef}/content/icons/roam-random.svg`;
+}
+
+function getDiceIcon() {
+  return `chrome://${addon.data.config.addonRef}/content/icons/roam-dice.svg`;
 }
 
 export class RoamFactory {
@@ -136,6 +141,18 @@ export class RoamFactory {
     await win.ZoteroPane.viewItems([item]);
   }
 
+  static async openRandomCollectionItem(win: _ZoteroTypes.MainWindow) {
+    const item = await this.getRandomCollectionItem(win);
+    if (!item) {
+      ztoolkit.getGlobal("alert")(
+        "No items found in the selected collection or its subcollections.",
+      );
+      return;
+    }
+
+    await win.ZoteroPane.viewItems([item]);
+  }
+
   static async jumpToRandomPage(reader: _ZoteroTypes.ReaderInstance) {
     await reader._waitForReader();
     const internalReader = (reader as any)._internalReader;
@@ -212,8 +229,33 @@ export class RoamFactory {
       ],
     });
 
+    const diceButton = ztoolkit.UI.createElement(
+      win.document,
+      "toolbarbutton",
+      {
+        namespace: "xul",
+        id: collectionDiceButtonId,
+        attributes: {
+          class: "zotero-tb-button",
+          label: "",
+          tooltiptext: "Open a random item in this collection",
+          image: getDiceIcon(),
+          tabindex: "-1",
+        },
+        listeners: [
+          {
+            type: "command",
+            listener: () => {
+              void this.openRandomCollectionItem(win);
+            },
+          },
+        ],
+      },
+    );
+
     const spacer = win.document.querySelector("#zotero-items-toolbar spacer");
     toolbar.insertBefore(button, spacer);
+    toolbar.insertBefore(diceButton, spacer);
   }
 
   private static observeMainToolbar(
@@ -256,6 +298,26 @@ export class RoamFactory {
             type: "command",
             listener: () => {
               void this.openRandomPdf(win);
+            },
+          },
+        ],
+      }),
+    );
+
+    popup.appendChild(
+      ztoolkit.UI.createElement(win.document, "menuitem", {
+        namespace: "xul",
+        id: "roam-tools-collection-dice",
+        attributes: {
+          class: "menuitem-iconic",
+          label: "Roam: Random Item in Collection",
+          image: getDiceIcon(),
+        },
+        listeners: [
+          {
+            type: "command",
+            listener: () => {
+              void this.openRandomCollectionItem(win);
             },
           },
         ],
@@ -405,6 +467,43 @@ export class RoamFactory {
     }
 
     return items[Math.floor(Math.random() * items.length)];
+  }
+
+  private static async getRandomCollectionItem(
+    win: _ZoteroTypes.MainWindow,
+  ): Promise<Zotero.Item | undefined> {
+    const selectedCollection = win.ZoteroPane.getSelectedCollection();
+    if (!selectedCollection) {
+      return this.getRandomLibraryItem(win);
+    }
+
+    const items = await this.collectItemsRecursively(selectedCollection.id);
+    if (!items.length) {
+      return undefined;
+    }
+
+    return items[Math.floor(Math.random() * items.length)];
+  }
+
+  private static async collectItemsRecursively(
+    collectionID: number,
+  ): Promise<Zotero.Item[]> {
+    const collection = Zotero.Collections.get(collectionID);
+    if (!collection) {
+      return [];
+    }
+
+    const items = collection
+      .getChildItems()
+      .filter((item) => item.isRegularItem());
+
+    const childCollections = Zotero.Collections.getByParent(collectionID);
+    for (const child of childCollections) {
+      const childItems = await this.collectItemsRecursively(child.id);
+      items.push(...childItems);
+    }
+
+    return items;
   }
 
   private static createMutationObserver(
